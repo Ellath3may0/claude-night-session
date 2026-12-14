@@ -231,18 +231,27 @@ export const register: Register = (on, options) => {
       { ...BASE, style: STYLE },
       BASE,
     ]
+    // $.ui.log writes to the transcript unless told otherwise, so expected noise
+    // goes to the debug log (`claude --debug`) and only a total failure is shown.
+    let lastError: unknown
+    let isSet = false
     for (const look of attempts) {
       try {
         const set = await $.theme.set(look)
         // The terminal never draws themes, so "not drawn" is the normal case there.
-        // Log the reason for debugging instead of parking it in the status line.
         if (!set.isDrawn) {
-          $.ui.log(`night-session: theme not drawn: ${set.reason}`)
+          $.ui.log(`night-session: theme not drawn: ${set.reason}`, { to: 'debug' })
         }
+        isSet = true
         break
       } catch (error) {
-        $.ui.log(`night-session: ${String(error)}`)
+        // A refused attempt is expected on older builds; the next, smaller look follows.
+        lastError = error
+        $.ui.log(`night-session: theme attempt refused: ${String(error)}`, { to: 'debug' })
       }
+    }
+    if (!isSet) {
+      $.ui.log(`night-session: no theme could be set: ${String(lastError)}`)
     }
 
     return next(e)
