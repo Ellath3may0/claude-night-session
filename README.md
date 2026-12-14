@@ -108,6 +108,22 @@ Set at install, or any time in Claude Code's config menu (each one has a row the
 - **The mod doesn't play the audio.** A terminal has no player the mod can drive, so play the song yourself alongside it. The bars start the loop when the analysis finishes, so they won't be beat-locked to your player.
 - **If the file can't be used**, the transcript gets one line saying why, and the built-in groove plays instead.
 
+**In `settings.json`.** The options can also be written by hand under `pluginConfigs`, keyed by the mod's plugin id (`night-session@ellath3may0` when installed with the line in [Install](#install)). A change there takes effect on the next `/reload-plugins` or session:
+
+```json
+"pluginConfigs": {
+  "night-session@ellath3may0": {
+    "options": {
+      "handle": "your-handle",
+      "showCat": true,
+      "audioFile": "~/Music/song.flac"
+    }
+  }
+}
+```
+
+Leave out any option to keep its default.
+
 ### Your handle
 
 The billboard says `your-handle` until you give it yours: set **Billboard handle** at install or in the config menu, and the city redraws with the new name.
