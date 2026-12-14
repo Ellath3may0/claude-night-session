@@ -11,8 +11,6 @@ trap 'rm -rf "$work"' EXIT
 
 mkdir -p "$work/src" "$work/frames" "$out"
 cp "$mod"/hooks/*.ts "$mod"/hooks/*.tsx "$mod"/hooks/*.js "$work/src/"
-# The dump needs the analyzer from band.tsx; export it from the copy only.
-echo 'export { SpectrumAnalyzer }' >> "$work/src/band.tsx"
 # The billboard shows the handle option's default from the manifest.
 HANDLE=$(node -e "console.log(require(process.argv[1]).userConfig.handle.default)" "$mod/.claude-plugin/plugin.json")
 export HANDLE

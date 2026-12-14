@@ -1,6 +1,7 @@
 /**
  * Night Session, terminal half: a purple spectrum analyzer above the prompt, a cat in
- * headphones on the meter bridge (cat.ts: moods, reactions, notes over the bars), and a glitching neon boot banner (the person's
+ * headphones on the meter bridge (cat.ts: moods, reactions, notes over the bars; the
+ * `showCat` option turns it off), and a glitching neon boot banner (the person's
  * handle, from the `handle` option: handle.ts) on a holo-billboard over an animated neon megacity (neon-city.ts) until the
  * first prompt; the plain glitch logo stands in where the city has no room.
  *
@@ -12,7 +13,8 @@
  * hemisphere. /env shows it and pins any part; /season still pins the palette.
  *
  * Behaviour:
- *   - The bars play a scripted approximation of "boom" by bbno$ (groove.ts).
+ *   - The bars play a scripted approximation of "boom" by bbno$ (groove.ts), or the
+ *     track named by the `audioFile` option (audio.ts).
  *   - Idle: the song plays quietly. Claude working: it comes up to full volume.
  *   - Each tool call: a transient kicks the low end, then decays.
  *   - A bar near the top lights the clip LED color.
@@ -23,6 +25,7 @@ import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { NightSessionBooted } from '../types'
 import { BandCat, CAT_WIDTH } from './cat'
+import { loadTrack, MAX_TRACK_MS, TrackLevels, type TrackIo, type TrackSpectrum } from './audio'
 import { BoomGroove } from './groove'
 import { CITY_MAX_COLUMNS, CITY_MAX_ROWS, CITY_MIN_COLUMNS, CITY_MIN_ROWS, NeonCity } from './neon-city'
 import { makeHandle, type Handle } from './handle'
@@ -68,6 +71,12 @@ const CAT_COLUMNS = CAT_WIDTH + 1
 /** Volume of the song in each state. */
 const ENERGY_IDLE = 0.3
 const ENERGY_WORKING = 0.95
+/**
+ * Bar height for a real track: it is music to watch, so idle only dims it a little
+ * (the groove's idle level is a background shimmer).
+ */
+const TRACK_ENERGY_IDLE = 0.8
+const TRACK_ENERGY_WORKING = 1
 const KICK = 0.45
 
 /** The banner raster: two letter rows and a scanner rail. */
@@ -166,10 +175,14 @@ class GlitchBanner {
  * The spectrum analyzer: one bar per two columns, driven by the scripted song in
  * groove.ts, each bar smoothed with a fast attack and a slower release.
  */
-class SpectrumAnalyzer {
+export class SpectrumAnalyzer {
   readonly bars: number
   private readonly levels: Float32Array
-  private readonly groove: BoomGroove
+  /** Where the bars' target levels come from: the scripted groove or a track. */
+  private source: { levels(): Float32Array }
+  private isTrack = false
+  /** Columns the cat takes at the right end: none when it is off. */
+  private readonly catColumns: number
   private frameCount = 0
   /** Transient energy from tool calls; decays every frame. */
   private kick = 0
@@ -177,20 +190,33 @@ class SpectrumAnalyzer {
   constructor(
     readonly requestId: string,
     readonly columns: number,
-    /** Lives in the module, not here, so its mood survives the analyzer being rebuilt. */
-    private readonly cat: BandCat,
+    /**
+     * Lives in the module, not here, so its mood survives the analyzer being rebuilt;
+     * undefined when the `showCat` option is off, and the bars take the whole width.
+     */
+    private readonly cat: BandCat | undefined,
+    /** A track to follow from the start, with when it started (see useTrack). */
+    track?: { spectrum: TrackSpectrum; startedAt: number },
   ) {
-    this.bars = Math.max(1, Math.floor((columns - CAT_COLUMNS) / 2))
+    this.catColumns = cat ? CAT_COLUMNS : 0
+    this.bars = Math.max(1, Math.floor((columns - this.catColumns) / 2))
     this.levels = new Float32Array(this.bars)
-    this.groove = new BoomGroove(this.bars)
+    this.source = new BoomGroove(this.bars)
+    if (track) this.useTrack(track.spectrum, track.startedAt)
     // Start with a little signal so a still frame (reduced motion) is not empty.
     for (let i = 0; i < this.bars; i++) this.levels[i] = ENERGY_IDLE * this.tilt(i) * (0.5 + Math.random())
+  }
+
+  /** Follows a track instead of the groove, timed from `startedAt` (ms since the epoch). */
+  useTrack(spectrum: TrackSpectrum, startedAt: number): void {
+    this.source = new TrackLevels(spectrum, this.bars, startedAt)
+    this.isTrack = true
   }
 
   /** Called on each tool call: punches the low end for a moment. */
   hit(): void {
     this.kick = Math.min(1, this.kick + KICK)
-    this.cat.onToolCall()
+    this.cat?.onToolCall()
   }
 
   /** The low end sits higher than the top end, as in most mixes. */
@@ -201,8 +227,10 @@ class SpectrumAnalyzer {
   /** Moves every bar one step and returns the encoded cells. */
   step(isWorking: boolean): string {
     this.frameCount++
-    const energy = isWorking ? ENERGY_WORKING : ENERGY_IDLE
-    const song = this.groove.levels()
+    const energy = this.isTrack
+      ? (isWorking ? TRACK_ENERGY_WORKING : TRACK_ENERGY_IDLE)
+      : (isWorking ? ENERGY_WORKING : ENERGY_IDLE)
+    const song = this.source.levels()
     for (let i = 0; i < this.bars; i++) {
       // The song at the current volume; a tool call's kick still punches the low third.
       const kickHere = this.kick * Math.max(0, 1 - (i / this.bars) * 3)
@@ -213,6 +241,7 @@ class SpectrumAnalyzer {
     }
     this.kick *= 0.86
     // The cat hears the low third of the spectrum.
+    if (!this.cat) return this.encode()
     const lowBars = Math.max(1, Math.floor(this.bars / 3))
     let bass = 0
     for (let i = 0; i < lowBars; i++) bass += this.levels[i]!
@@ -254,7 +283,7 @@ class SpectrumAnalyzer {
     // The cat sits on the bottom two rows at the right end; its notes drift left over the bars.
     const catX = this.columns - CAT_WIDTH
     const catTop = ROWS - CAT_ROWS
-    if (catX > 0) this.cat.draw((x, y, glyph, fg) => put(x, y + catTop, glyph, fg), catX)
+    if (this.cat && catX > 0) this.cat.draw((x, y, glyph, fg) => put(x, y + catTop, glyph, fg), catX)
 
     return toBase64(words)
   }
@@ -282,6 +311,47 @@ export const ENV_COMMAND = {
 
 /** Commands that show the banner rather than count as the session's first prompt. */
 const BANNER_COMMANDS = [JACK_IN_COMMAND.name, SEASON_COMMAND.name, ENV_COMMAND.name].map(name => `/${name}`)
+
+/** An error's message alone, for a one-line log. */
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+const fromBase64 = (base64: string): Uint8Array => {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+/**
+ * The audio file access audio.ts needs: ranged reads through `$.fs`, and a conversion
+ * to a 16-bit mono WAV by ffmpeg (run by argument vector, no shell) into this mod's data
+ * folder, for any format the module cannot read itself.
+ */
+const trackIoFor = ($: Engine): TrackIo => ({
+  size: async path => {
+    const stat = await $.fs.stat(path)
+    if (stat.kind !== 'file') throw new Error(`${path} is not a file`)
+    return stat.size
+  },
+  read: async (path, offset, length) => fromBase64((await $.fs.read(path, { as: 'bytes', offset, length })).base64),
+  convert: async path => {
+    const folder = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
+    if (!folder) throw new Error('no data folder to convert the audio file into')
+    const out = `${folder}/visualizer.wav`
+    const argv = ['ffmpeg', '-nostdin', '-hide_banner', '-v', 'error', '-y', '-i', path, '-vn', '-ac', '1', '-ar', '44100']
+    argv.push('-t', String(MAX_TRACK_MS / 1000), '-c:a', 'pcm_s16le', out)
+    let result
+    try {
+      result = await $.process.run(argv, { timeoutMs: 120_000 })
+    } catch {
+      throw new Error('it is not a PCM WAV, and ffmpeg is not on the PATH to convert it')
+    }
+    if (result.exitCode !== 0) {
+      throw new Error(`ffmpeg could not read it: ${result.stderr.trim().split('\n')[0] ?? 'no reason given'}`)
+    }
+    return out
+  },
+})
 
 /** Replays the banner so a change shows; the next prompt hides it again. */
 const replayBanner = async ($: Engine): Promise<void> => {
@@ -312,8 +382,12 @@ export const registerBand: Register = (on, options) => {
   let look: Look | undefined
   let lookRevision = -1
   let envLine = ''
-  /** The band's cat: one for the module's life, handed to each analyzer. */
-  const cat = new BandCat()
+  /** The band's cat: one for the module's life, handed to each analyzer; off by option. */
+  const cat = options.showCat === false ? undefined : new BandCat()
+  /** The `audioFile` option's track, once analyzed, and when it started playing. */
+  const audioPath = typeof options.audioFile === 'string' ? options.audioFile.trim() : ''
+  let track: { spectrum: TrackSpectrum; startedAt: number } | undefined
+  let isTrackRequested = false
   let sceneCells = ''
 
   // /jack-in (registered at session.start in register.tsx) replays the boot banner.
@@ -393,7 +467,7 @@ export const registerBand: Register = (on, options) => {
       isBootedHere = true
       await update($, booted, () => true)
     }
-    if (e.isMeta !== true && !isJackIn) cat.onPrompt()
+    if (e.isMeta !== true && !isJackIn) cat?.onPrompt()
     return next(e)
   })
 
@@ -430,11 +504,22 @@ export const registerBand: Register = (on, options) => {
       refresh()
       $.clock.every(REFRESH_MS, refresh)
     }
+    // The audio file is analyzed once, in the background; the groove plays until it is ready.
+    if (audioPath !== '' && !isTrackRequested) {
+      isTrackRequested = true
+      void loadTrack(trackIoFor($), audioPath).then(
+        spectrum => {
+          track = { spectrum, startedAt: Date.now() }
+          analyzer?.useTrack(track.spectrum, track.startedAt)
+        },
+        error => $.ui.log(`night-session: audio file not used (${errorText(error)}); playing the built-in groove`),
+      )
+    }
     // Resolved on every draw, so the sun, the season and the weather follow along.
     look = forecast.look()
     lookRevision = forecast.revision
     envLine = describe(look, forecast.place, forecast.live)
-    cat.setTheme(look.theme)
+    cat?.setTheme(look.theme)
 
     // Keep a row for whatever else draws beneath; on a short band the banner wins.
     let room = e.props.maxRows - 1
@@ -470,9 +555,9 @@ export const registerBand: Register = (on, options) => {
     const { Box, Text, Raster } = $.ui.resolve(e)
 
     let strip = null
-    if (!isLight && room >= ROWS && columns > CAT_COLUMNS + 4) {
+    if (!isLight && room >= ROWS && columns > (cat ? CAT_COLUMNS : 0) + 4) {
       if (analyzer?.requestId !== e.requestId || analyzer.columns !== columns) {
-        analyzer = new SpectrumAnalyzer(e.requestId, columns, cat)
+        analyzer = new SpectrumAnalyzer(e.requestId, columns, cat, track)
         cells = analyzer.encode()
       }
       strip = <Raster key="analyzer" columns={columns} rows={ROWS} cells={cells} />
@@ -497,7 +582,7 @@ export const registerBand: Register = (on, options) => {
           look = forecast.look()
           lookRevision = forecast.revision
           envLine = describe(look, forecast.place, forecast.live)
-          cat.setTheme(look.theme)
+          cat?.setTheme(look.theme)
           if (scene.key !== weatherKey(look)) scene = new NeonCity(scene.columns, handle.rows, look, scene.rows)
           else scene.setLook(look)
         }
@@ -528,7 +613,7 @@ export const registerBand: Register = (on, options) => {
           <Text color="claude">{`//  ${handle.text.toUpperCase()}  //`}</Text>
         )}
         <Text color="suggestion">{`${handle.text.replace(/ /g, '_')}@n30n-d1str1ct:~$ ./jack_in --deck=console --ice=bypass`}</Text>
-        <Text color="inactive">[ LINK ] neural uplink 98.6% · ICE: purring · daemons: 1 cat · 0x3F04 · type to jack in_</Text>
+        <Text color="inactive">[ LINK ] neural uplink 98.6% · ICE: purring · daemons: {cat ? '1 cat' : 'none'} · 0x3F04 · type to jack in_</Text>
         {envLine !== '' ? <Text color="inactive">{`[ ENV  ] ${envLine}`}</Text> : null}
       </Box>
     ) : null

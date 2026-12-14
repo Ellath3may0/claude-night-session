@@ -26,8 +26,8 @@ In the desktop app, where `/plugin` doesn't run, click **+** next to the prompt 
 
 **In the terminal**, above the prompt:
 
-- **Spectrum analyzer.** It plays a scripted approximation of the feel of "boom" by bbno$. It idles quietly, goes to full volume while Claude works, and kicks on every tool call.
-- **A cat in headphones.** It sits on the meter bridge, has moods, reacts to your prompts, and dresses for the season (earmuffs in winter, shades in summer).
+- **Spectrum analyzer.** It plays a scripted approximation of the feel of "boom" by bbno$, or [a track of your own](#options). It idles quietly, goes to full volume while Claude works, and kicks on every tool call.
+- **A cat in headphones.** It sits on the meter bridge, has moods, reacts to your prompts, and dresses for the season (earmuffs in winter, shades in summer). It can be [turned off](#options).
 - **Boot banner.** A neon megacity with a handle on a glitching holo-billboard, five layers of skyline, katakana signs, air traffic, searchlights and a blimp. It shows until your first prompt. `/jack-in` brings it back.
 
 **On desktop and mobile:** a console-black and accent-purple look, with a mixing-console backdrop, slow VU meters, a quiet purr, and channel-strip message styling.
@@ -91,7 +91,26 @@ Both are free and need no API key. Results are cached and shared across sessions
 
 ## Make it yours
 
-The billboard says `your-handle` until you give it yours. The install asks for it in its options screen, and you can change it any time in Claude Code's config menu, where the mod's **Billboard handle** option has a row. A change reloads the mod and the city redraws with the new name.
+### Options
+
+Set at install, or any time in Claude Code's config menu (each one has a row there; a change reloads the mod):
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| **Billboard handle** (`handle`) | `your-handle` | The name on the billboard and the banner's prompt line. |
+| **Show the cat** (`showCat`) | on | The cat on the analyzer. Off gives the bars the full width. |
+| **Visualizer audio file** (`audioFile`) | empty | A track for the analyzer to follow instead of the built-in groove. |
+
+**Using your own track.** Give the absolute path of an audio file. The mod analyzes it once when the band first draws (a 5-minute song takes under a second, and the built-in groove plays meanwhile), then the bars show its real spectrum in time, on a loop, up to 20 minutes of it.
+
+- **WAV** (PCM 8/16/24/32-bit or 32/64-bit float, any channel count) is read directly, with nothing else needed.
+- **Anything else** (mp3, flac, ogg, m4a, a compressed WAV) needs [ffmpeg](https://ffmpeg.org/) on your `PATH`. It's converted once to a mono WAV in the mod's own data folder.
+- **The mod doesn't play the audio.** A terminal has no player the mod can drive, so play the song yourself alongside it. The bars start the loop when the analysis finishes, so they won't be beat-locked to your player.
+- **If the file can't be used**, the transcript gets one line saying why, and the built-in groove plays instead.
+
+### Your handle
+
+The billboard says `your-handle` until you give it yours: set **Billboard handle** at install or in the config menu, and the city redraws with the new name.
 
 Handles can use letters, digits, `-`, `_`, `.` and spaces, up to 16 characters. Uppercase is drawn in the same block letters, and anything else is left out. The block font lives in [`hooks/handle.ts`](hooks/handle.ts) as plain pixel art (`#` on, `.` off), so adding a glyph is a matter of drawing it.
 
@@ -119,6 +138,7 @@ The pictures are real frames from the mod's own scene code. They're rasterized t
 | `hooks/sky.ts`, `weather.ts`, `seasons.ts` | Sky colors and the weather and season effects |
 | `hooks/handle.ts` | The billboard handle option and its block font |
 | `hooks/cat.ts`, `groove.ts` | The cat and the song |
+| `hooks/audio.ts` | The audio file source: WAV decoding, FFT analysis into bands |
 
 ## Credits
 

@@ -1,6 +1,6 @@
 {
   "name": "night-session",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Console-black and Windows-accent purple: a desktop look with a fader-bank backdrop and purr, and a terminal band with a spectrum analyzer, a headphone-wearing cat, and a neon-megacity boot banner (/jack-in) that follows the real world: dawn/day/dusk/night, live weather (NWS, Open-Meteo fallback) and location-aware seasons (/env, /season).",
   "types": "./types/index.d.ts",
   "license": "MIT",
@@ -14,6 +14,18 @@
       "title": "Billboard handle",
       "description": "Your handle, shown on the neon billboard and the banner prompt. Letters, digits, - _ . and spaces; up to 16 characters.",
       "default": "your-handle"
+    },
+    "showCat": {
+      "type": "boolean",
+      "title": "Show the cat",
+      "description": "The headphone-wearing cat on the analyzer. Off gives the bars the full width.",
+      "default": true
+    },
+    "audioFile": {
+      "type": "file",
+      "title": "Visualizer audio file",
+      "description": "An audio file the spectrum analyzer follows instead of the built-in groove (absolute path). WAV is read directly; mp3, flac, ogg and others need ffmpeg on your PATH. Leave empty for the built-in groove.",
+      "default": ""
     }
   }
 }
