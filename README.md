@@ -101,7 +101,7 @@ Set at install, or any time in Claude Code's config menu (each one has a row the
 | **Show the cat** (`showCat`) | on | The cat on the analyzer. Off gives the bars the full width. |
 | **Visualizer audio file** (`audioFile`) | empty | A track for the analyzer to follow instead of the built-in groove. |
 
-**Using your own track.** Give the absolute path of an audio file. The mod analyzes it once when the band first draws (a 5-minute song takes under a second, and the built-in groove plays meanwhile), then the bars show its real spectrum in time, on a loop, up to 20 minutes of it.
+**Using your own track.** Give the path of an audio file: absolute, or home-relative with `~/`, `$HOME/` or `${HOME}/` (handy when settings sync between machines). The mod analyzes it once when the band first draws (a 5-minute song takes under a second, and the built-in groove plays meanwhile), then the bars show its real spectrum in time, on a loop, up to 20 minutes of it.
 
 - **WAV** (PCM 8/16/24/32-bit or 32/64-bit float, any channel count) is read directly, with nothing else needed.
 - **Anything else** (mp3, flac, ogg, m4a, a compressed WAV) needs [ffmpeg](https://ffmpeg.org/) on your `PATH`. It's converted once to a mono WAV in the mod's own data folder.

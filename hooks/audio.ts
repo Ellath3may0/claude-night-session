@@ -310,6 +310,18 @@ export const scaleLevels = (decibels: Float32Array): Uint8Array => {
   return out
 }
 
+/**
+ * Expands a home reference at the start of `path`: `~`, `$HOME` or `${HOME}`, followed
+ * by a slash or nothing. Settings sync between machines, so the `audioFile` option is
+ * written home-relative; option values are not run through a shell, so the mod expands
+ * it itself. Anything else, and any path when `home` is unknown, is returned unchanged.
+ */
+export const expandHome = (path: string, home: string | undefined): string => {
+  if (!home) return path
+  const match = /^(?:~|\$HOME|\$\{HOME\})(?=[\\/]|$)/.exec(path)
+  return match ? home.replace(/[\\/]+$/, '') + path.slice(match[0].length) : path
+}
+
 const isWavName = (path: string): boolean => /\.(wav|wave)$/i.test(path)
 
 /**

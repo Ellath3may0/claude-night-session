@@ -1,6 +1,6 @@
 {
   "name": "night-session",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Console-black and Windows-accent purple: a desktop look with a fader-bank backdrop and purr, and a terminal band with a spectrum analyzer, a headphone-wearing cat, and a neon-megacity boot banner (/jack-in) that follows the real world: dawn/day/dusk/night, live weather (NWS, Open-Meteo fallback) and location-aware seasons (/env, /season).",
   "types": "./types/index.d.ts",
   "license": "MIT",
@@ -24,7 +24,7 @@
     "audioFile": {
       "type": "file",
       "title": "Visualizer audio file",
-      "description": "An audio file the spectrum analyzer follows instead of the built-in groove (absolute path). WAV is read directly; mp3, flac, ogg and others need ffmpeg on your PATH. Leave empty for the built-in groove.",
+      "description": "An audio file the spectrum analyzer follows instead of the built-in groove: an absolute path, or one starting with ~ or $HOME. WAV is read directly; mp3, flac, ogg and others need ffmpeg on your PATH. Leave empty for the built-in groove.",
       "default": ""
     }
   }

@@ -25,7 +25,7 @@ import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { NightSessionBooted } from '../types'
 import { BandCat, CAT_WIDTH } from './cat'
-import { loadTrack, MAX_TRACK_MS, TrackLevels, type TrackIo, type TrackSpectrum } from './audio'
+import { expandHome, loadTrack, MAX_TRACK_MS, TrackLevels, type TrackIo, type TrackSpectrum } from './audio'
 import { BoomGroove } from './groove'
 import { CITY_MAX_COLUMNS, CITY_MAX_ROWS, CITY_MIN_COLUMNS, CITY_MIN_ROWS, NeonCity } from './neon-city'
 import { makeHandle, type Handle } from './handle'
@@ -507,7 +507,9 @@ export const registerBand: Register = (on, options) => {
     // The audio file is analyzed once, in the background; the groove plays until it is ready.
     if (audioPath !== '' && !isTrackRequested) {
       isTrackRequested = true
-      void loadTrack(trackIoFor($), audioPath).then(
+      // HOME, else USERPROFILE for a Windows session started outside a POSIX shell.
+      const home = Promise.all([$.env.get('HOME'), $.env.get('USERPROFILE')]).then(([h, u]) => h || u)
+      void home.then(dir => loadTrack(trackIoFor($), expandHome(audioPath, dir))).then(
         spectrum => {
           track = { spectrum, startedAt: Date.now() }
           analyzer?.useTrack(track.spectrum, track.startedAt)

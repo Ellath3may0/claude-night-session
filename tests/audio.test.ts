@@ -4,7 +4,7 @@
  */
 import { expect, test } from 'claude-code/testing'
 
-import { BANDS, loadTrack, parseFmt, TRACK_FRAME_MS, TrackLevels, type TrackIo } from '../hooks/audio'
+import { BANDS, expandHome, loadTrack, parseFmt, TRACK_FRAME_MS, TrackLevels, type TrackIo } from '../hooks/audio'
 import { SpectrumAnalyzer } from '../hooks/band'
 import { BandCat } from '../hooks/cat'
 
@@ -170,4 +170,16 @@ test('with the cat off the bars take the whole width', async () => {
   expect(withCat.bars).toBeLessThan(without.bars)
   // Drawing and stepping work without a cat.
   expect(typeof without.step(true)).toBe('string')
+})
+
+test('the audioFile path expands ~, $HOME and ${HOME} at its start, and nothing else', () => {
+  const home = '/home/kitty'
+  expect(expandHome('$HOME/Music/a.flac', home)).toBe('/home/kitty/Music/a.flac')
+  expect(expandHome('${HOME}/Music/a.flac', home)).toBe('/home/kitty/Music/a.flac')
+  expect(expandHome('~/Music/a.flac', home)).toBe('/home/kitty/Music/a.flac')
+  expect(expandHome('$HOME', home + '/')).toBe('/home/kitty')
+  expect(expandHome('$HOME\\Music\\a.flac', 'C:\\Users\\kitty')).toBe('C:\\Users\\kitty\\Music\\a.flac')
+  expect(expandHome('$HOMEWORK/a.flac', home)).toBe('$HOMEWORK/a.flac')
+  expect(expandHome('/srv/$HOME/a.flac', home)).toBe('/srv/$HOME/a.flac')
+  expect(expandHome('~/a.flac', undefined)).toBe('~/a.flac')
 })
