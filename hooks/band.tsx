@@ -1,7 +1,7 @@
 /**
  * Night Session, terminal half: a purple spectrum analyzer above the prompt, a cat in
- * headphones on the meter bridge (cat.ts: moods, reactions, notes over the bars), and a glitching neon boot banner (the handle
- * ellath3may0) on a holo-billboard over an animated neon megacity (neon-city.ts) until the
+ * headphones on the meter bridge (cat.ts: moods, reactions, notes over the bars), and a glitching neon boot banner (the person's
+ * handle, from the `handle` option: handle.ts) on a holo-billboard over an animated neon megacity (neon-city.ts) until the
  * first prompt; the plain glitch logo stands in where the city has no room.
  *
  * The Raster + $.ui.blit animation technique is adapted from the hacker-terminal mod in
@@ -25,6 +25,7 @@ import type { NightSessionBooted } from '../types'
 import { BandCat, CAT_WIDTH } from './cat'
 import { BoomGroove } from './groove'
 import { CITY_MAX_COLUMNS, CITY_MAX_ROWS, CITY_MIN_COLUMNS, CITY_MIN_ROWS, NeonCity } from './neon-city'
+import { makeHandle, type Handle } from './handle'
 import { CONDITIONS, describe, isCondition, isTimeOfDay, TIMES, weatherKey, type Look } from './environment'
 import { Forecast, type Io } from './forecast'
 import { isSeasonChoice, SEASON_CHOICES } from './seasons'
@@ -69,21 +70,6 @@ const ENERGY_IDLE = 0.3
 const ENERGY_WORKING = 0.95
 const KICK = 0.45
 
-/** Two-row half-block font, just the glyphs the handle needs. */
-const FONT: Record<string, readonly [string, string]> = {
-  e: ['█▀▀', '██▄'],
-  l: ['█  ', '█▄▄'],
-  a: ['▄▀█', '█▀█'],
-  t: ['▀█▀', ' █ '],
-  h: ['█ █', '█▀█'],
-  '3': ['▀▀█', '▄██'],
-  m: ['█▀▄▀█', '█ ▀ █'],
-  y: ['█▄█', ' █ '],
-  '0': ['█▀█', '█▄█'],
-}
-const HANDLE = 'ellath3may0'
-const BANNER = [0, 1].map(row => [...HANDLE].map(c => FONT[c]![row]).join(' '))
-const BANNER_COLUMNS = BANNER[0]!.length
 /** The banner raster: two letter rows and a scanner rail. */
 const BANNER_ROWS = 3
 
@@ -122,6 +108,8 @@ const toBase64 = (words: Uint32Array): string => {
 class GlitchBanner {
   private frameCount = 0
 
+  constructor(private readonly handle: Handle) {}
+
   /** Moves the banner one frame and returns the encoded cells. */
   step(): string {
     this.frameCount++
@@ -130,15 +118,15 @@ class GlitchBanner {
 
   encode(): string {
     const f = this.frameCount
-    const words = new Uint32Array(BANNER_COLUMNS * BANNER_ROWS * 3)
+    const words = new Uint32Array(this.handle.columns * BANNER_ROWS * 3)
     const put = (x: number, y: number, glyph: number, fg: number) => {
-      if (x < 0 || x >= BANNER_COLUMNS) return
-      const cell = (y * BANNER_COLUMNS + x) * 3
+      if (x < 0 || x >= this.handle.columns) return
+      const cell = (y * this.handle.columns + x) * 3
       words[cell] = glyph
       words[cell + 1] = fg
       words[cell + 2] = DEFAULT_COLOR
     }
-    for (let y = 0; y < BANNER_ROWS; y++) for (let x = 0; x < BANNER_COLUMNS; x++) put(x, y, SPACE, DEFAULT_COLOR)
+    for (let y = 0; y < BANNER_ROWS; y++) for (let x = 0; x < this.handle.columns; x++) put(x, y, SPACE, DEFAULT_COLOR)
 
     // A glitch lasts 3 frames out of every 45 (about 0.25s every 3.6s).
     const isGlitching = f > 0 && f % 45 < 3
@@ -146,26 +134,26 @@ class GlitchBanner {
     const tear = isGlitching ? (f % 2 === 0 ? 2 : -1) : 0
 
     for (let y = 0; y < 2; y++) {
-      const line = BANNER[y]!
+      const line = this.handle.rows[y]!
       for (let x = 0; x < line.length; x++) {
         const ch = line.charCodeAt(x)
         if (ch === SPACE) continue
         const isTorn = y === tornRow
-        const color = isTorn ? 0x05d9e8 : neon(x / BANNER_COLUMNS + f * 0.006)
+        const color = isTorn ? 0x05d9e8 : neon(x / this.handle.columns + f * 0.006)
         put(x + (isTorn ? tear : 0), y, ch, color)
       }
     }
     if (isGlitching) {
       for (let k = 0; k < 5; k++) {
-        const x = Math.floor(Math.random() * BANNER_COLUMNS)
+        const x = Math.floor(Math.random() * this.handle.columns)
         const y = Math.floor(Math.random() * 2)
         put(x, y, DEBRIS[Math.floor(Math.random() * DEBRIS.length)]!, k % 2 ? 0xff2a6d : 0x05d9e8)
       }
     }
 
     // The rail: a dim line with a bright scanner sweeping left to right.
-    const head = (f * 0.7) % (BANNER_COLUMNS + 12)
-    for (let x = 0; x < BANNER_COLUMNS; x++) {
+    const head = (f * 0.7) % (this.handle.columns + 12)
+    for (let x = 0; x < this.handle.columns; x++) {
       const d = head - x
       const color = d >= 0 && d < 1 ? 0xe8fdff : d >= 0 && d < 10 ? mix(0x05d9e8, 0x3a1442, d / 10) : 0x3a1442
       put(x, 2, 0x2501 /* ━ */, color)
@@ -275,7 +263,7 @@ class SpectrumAnalyzer {
 /** The slash command that replays the boot banner; registered by register.tsx. */
 export const JACK_IN_COMMAND = {
   name: 'jack-in',
-  description: 'Replay the ellath3may0 boot banner above the prompt',
+  description: 'Replay the neon boot banner above the prompt',
 } as const
 
 /** Picks the banner's season; kept across sessions. Registered by register.tsx. */
@@ -300,7 +288,10 @@ const replayBanner = async ($: Engine): Promise<void> => {
   await update($, booted, () => false)
 }
 
-export const registerBand: Register = on => {
+export const registerBand: Register = (on, options) => {
+  // The billboard's handle, from the `handle` option; a change in the config menu
+  // reloads the module, which builds it again.
+  const handle = makeHandle(options.handle)
   // Module variables: a reload restarts the analyzer, which nobody will notice.
   let analyzer: SpectrumAnalyzer | undefined
   let cells = ''
@@ -308,7 +299,7 @@ export const registerBand: Register = on => {
   let isAnimating = false
   let isReduced = false
   let isBootedHere = false
-  const glitch = new GlitchBanner()
+  const glitch = new GlitchBanner(handle)
   let bannerCells = ''
   /** The drawing the banner Raster is mounted in, while it shows. */
   let bannerRequestId: string | undefined
@@ -428,7 +419,7 @@ export const registerBand: Register = on => {
     const isLight = String(settings.theme ?? '').startsWith('light')
 
     const columns = Math.min(512, Math.max(1, e.props.bodyColumns))
-    const isWide = columns >= BANNER[0]!.length
+    const isWide = columns >= handle.columns
     const isBooted = await read($, booted)
     const io = ioFor($)
     await forecast.load(io)
@@ -458,11 +449,16 @@ export const registerBand: Register = on => {
     // As tall as the band allows (keeping the analyzer's rows), up to CITY_MAX_ROWS.
     const sceneRows = Math.min(CITY_MAX_ROWS, room - ROWS + BANNER_ROWS)
     const showScene =
-      showBanner && isWide && !isLight && sceneColumns >= CITY_MIN_COLUMNS && sceneRows >= CITY_MIN_ROWS
+      showBanner &&
+      isWide &&
+      !isLight &&
+      // The billboard is the letters plus its frame; the city needs room either side.
+      sceneColumns >= Math.max(CITY_MIN_COLUMNS, handle.columns + 12) &&
+      sceneRows >= CITY_MIN_ROWS
     if (showScene) {
       room -= sceneRows - BANNER_ROWS
       if (scene?.columns !== sceneColumns || scene.key !== weatherKey(look) || scene.rows !== sceneRows) {
-        scene = new NeonCity(sceneColumns, BANNER, look, sceneRows)
+        scene = new NeonCity(sceneColumns, handle.rows, look, sceneRows)
         sceneCells = scene.encode()
       } else {
         scene.setLook(look)
@@ -502,7 +498,7 @@ export const registerBand: Register = on => {
           lookRevision = forecast.revision
           envLine = describe(look, forecast.place, forecast.live)
           cat.setTheme(look.theme)
-          if (scene.key !== weatherKey(look)) scene = new NeonCity(scene.columns, BANNER, look, scene.rows)
+          if (scene.key !== weatherKey(look)) scene = new NeonCity(scene.columns, handle.rows, look, scene.rows)
           else scene.setLook(look)
         }
         if (analyzer) {
@@ -527,11 +523,11 @@ export const registerBand: Register = on => {
         {scene ? (
           <Raster key="scene" columns={scene.columns} rows={scene.rows} cells={sceneCells} />
         ) : isBannerRaster ? (
-          <Raster key="banner" columns={BANNER_COLUMNS} rows={BANNER_ROWS} cells={bannerCells} />
+          <Raster key="banner" columns={handle.columns} rows={BANNER_ROWS} cells={bannerCells} />
         ) : (
-          <Text color="claude">{`//  ${HANDLE.toUpperCase()}  //`}</Text>
+          <Text color="claude">{`//  ${handle.text.toUpperCase()}  //`}</Text>
         )}
-        <Text color="suggestion">{`${HANDLE}@n30n-d1str1ct:~$ ./jack_in --deck=console --ice=bypass`}</Text>
+        <Text color="suggestion">{`${handle.text.replace(/ /g, '_')}@n30n-d1str1ct:~$ ./jack_in --deck=console --ice=bypass`}</Text>
         <Text color="inactive">[ LINK ] neural uplink 98.6% · ICE: purring · daemons: 1 cat · 0x3F04 · type to jack in_</Text>
         {envLine !== '' ? <Text color="inactive">{`[ ENV  ] ${envLine}`}</Text> : null}
       </Box>

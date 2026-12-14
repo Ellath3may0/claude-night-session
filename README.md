@@ -2,7 +2,7 @@
 
 A cyberpunk theme mod for [Claude Code](https://claude.com/claude-code). It adds a spectrum analyzer with a cat in headphones above your prompt, and a boot banner that's a living neon megacity. The city follows the real time of day, weather, season and location.
 
-![Night Session boot banner: a spectrum analyzer with a headphone-wearing cat above an animated neon city in the rain, a handle on a holographic billboard](docs/media/hero.gif)
+![Night Session boot banner: a spectrum analyzer with a headphone-wearing cat above an animated neon city in the rain, "your-handle" on a holographic billboard](docs/media/hero.gif)
 
 ## Install
 
@@ -91,7 +91,9 @@ Both are free and need no API key. Results are cached and shared across sessions
 
 ## Make it yours
 
-The billboard shows the author's handle. To show yours, change `HANDLE` in [`hooks/band.tsx`](hooks/band.tsx). The banner's block font (`FONT` in the same file) only has the letters that handle needs, so add a two-row glyph for each new letter.
+The billboard says `your-handle` until you give it yours. The install asks for it in its options screen, and you can change it any time in Claude Code's config menu, where the mod's **Billboard handle** option has a row. A change reloads the mod and the city redraws with the new name.
+
+Handles can use letters, digits, `-`, `_`, `.` and spaces, up to 16 characters. Uppercase is drawn in the same block letters, and anything else is left out. The block font lives in [`hooks/handle.ts`](hooks/handle.ts) as plain pixel art (`#` on, `.` off), so adding a glyph is a matter of drawing it.
 
 ## Developing
 
@@ -115,6 +117,7 @@ The pictures are real frames from the mod's own scene code. They're rasterized t
 | `hooks/forecast.ts` | Location, caching, trying the weather sources in order |
 | `hooks/nws.ts`, `open-meteo.ts`, `net.ts` | Weather sources and defensive parsing |
 | `hooks/sky.ts`, `weather.ts`, `seasons.ts` | Sky colors and the weather and season effects |
+| `hooks/handle.ts` | The billboard handle option and its block font |
 | `hooks/cat.ts`, `groove.ts` | The cat and the song |
 
 ## Credits

@@ -11,8 +11,11 @@ trap 'rm -rf "$work"' EXIT
 
 mkdir -p "$work/src" "$work/frames" "$out"
 cp "$mod"/hooks/*.ts "$mod"/hooks/*.tsx "$mod"/hooks/*.js "$work/src/"
-# The dump needs a few of band.tsx's internals; export them from the copy only.
-echo 'export { SpectrumAnalyzer, BANNER, HANDLE }' >> "$work/src/band.tsx"
+# The dump needs the analyzer from band.tsx; export it from the copy only.
+echo 'export { SpectrumAnalyzer }' >> "$work/src/band.tsx"
+# The billboard shows the handle option's default from the manifest.
+HANDLE=$(node -e "console.log(require(process.argv[1]).userConfig.handle.default)" "$mod/.claude-plugin/plugin.json")
+export HANDLE
 cp "$here/dump.ts" "$here/stub.ts" "$here/render.py" "$work/"
 cd "$work"
 npx --yes esbuild dump.ts --bundle --platform=node --format=esm --outfile=dump.mjs \

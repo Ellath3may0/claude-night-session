@@ -74,18 +74,20 @@ def draw_text(d, text, row, color):
         draw_cell(d, i, row, ord(ch), color, DEFAULT)
 
 
-LINES = [
-    ("ellath3may0@n30n-d1str1ct:~$ ./jack_in --deck=console --ice=bypass", 0x00F0FF),
+def lines(handle):
+    return [
+    (f"{handle.replace(' ', '_')}@n30n-d1str1ct:~$ ./jack_in --deck=console --ice=bypass", 0x00F0FF),
     ("[ LINK ] neural uplink 98.6% · ICE: purring · daemons: 1 cat · 0x3F04 · type to jack in_", 0x7F8AA8),
     # The place is redacted on purpose: these pictures are public.
     ("[ ENV  ] night · light rain 7°C · ██████, ██ · winter", 0x7F8AA8),
-]
+    ]
 
 
 def frame_image(data, f, band):
     columns, rows = data["columns"], data["rows"]
     fr = data["frames"][f]
-    extra = (data["analyzerRows"] + len(LINES)) if band else 0
+    text_lines = lines(data["handle"])
+    extra = (data["analyzerRows"] + len(text_lines)) if band else 0
     img = Image.new("RGB", (columns * CW, (rows + extra) * CH), rgb(TERM_BG, 0))
     d = ImageDraw.Draw(img)
     top = 0
@@ -94,7 +96,7 @@ def frame_image(data, f, band):
         top = data["analyzerRows"]
     draw_raster(d, fr["city"], columns, rows, top)
     if band:
-        for i, (text, color) in enumerate(LINES):
+        for i, (text, color) in enumerate(text_lines):
             draw_text(d, text[:columns], top + rows + i, color)
     return img
 

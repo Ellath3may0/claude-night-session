@@ -3,12 +3,14 @@
  * Run by make-media.sh, which bundles this against a copy of hooks/.
  *
  * Usage: node dump.mjs <scene> <columns> <rows> <warm-up frames> <frames> [band]
- * `band` adds the spectrum analyzer and cat above the city.
+ * `band` adds the spectrum analyzer and cat above the city. The billboard shows the
+ * HANDLE environment variable (make-media.sh passes the manifest's default).
  */
 import { writeFileSync } from 'node:fs'
-import { BANNER, SpectrumAnalyzer } from './src/band'
+import { SpectrumAnalyzer } from './src/band'
 import { BandCat } from './src/cat'
 import type { Look } from './src/environment'
+import { makeHandle } from './src/handle'
 import { NeonCity } from './src/neon-city'
 
 // Seeded randomness so the pictures are reproducible.
@@ -43,7 +45,8 @@ const scenes: Record<string, { look: Partial<Look>; label: string }> = {
 const [name, colsArg, rowsArg, warmArg, framesArg, bandArg] = process.argv.slice(2)
 const columns = Number(colsArg), rows = Number(rowsArg)
 const scene = scenes[name!]!
-const city = new NeonCity(columns, BANNER, { ...base, ...scene.look }, rows)
+const handle = makeHandle(process.env.HANDLE)
+const city = new NeonCity(columns, handle.rows, { ...base, ...scene.look }, rows)
 const cat = new BandCat()
 const analyzer = bandArg === 'band' ? new SpectrumAnalyzer('readme', columns, cat) : undefined
 for (let f = 0; f < Number(warmArg); f++) { clock += FRAME_MS; city.step(); analyzer?.step(true) }
@@ -53,4 +56,4 @@ for (let f = 0; f < Number(framesArg); f++) {
   if (analyzer && f % 18 === 0) analyzer.hit()
   frames.push({ city: city.step(), analyzer: analyzer?.step(true) })
 }
-writeFileSync(`frames/${name}.json`, JSON.stringify({ columns, rows, label: scene.label, analyzerRows: 4, frames }))
+writeFileSync(`frames/${name}.json`, JSON.stringify({ columns, rows, handle: handle.text, label: scene.label, analyzerRows: 4, frames }))
