@@ -1,0 +1,11 @@
+{
+  "name": "night-session",
+  "version": "0.9.0",
+  "description": "Console-black and Windows-accent purple: a desktop look with a fader-bank backdrop and purr, and a terminal band with a spectrum analyzer, a headphone-wearing cat, and a neon-megacity boot banner (/jack-in) that follows the real world: dawn/day/dusk/night, live weather (NWS, Open-Meteo fallback) and location-aware seasons (/env, /season).",
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "repository": "https://github.com/Ellath3may0/claude-night-session",
+  "author": {
+    "name": "ellath3may0"
+  }
+}

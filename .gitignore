@@ -1,0 +1,6 @@
+# Written by the engine when it loads the mod: type declarations for editors.
+.claude-plugin/types/
+node_modules/
+__pycache__/
+.DS_Store
+*.log

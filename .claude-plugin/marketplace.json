@@ -1,0 +1,13 @@
+{
+  "name": "ellath3may0",
+  "description": "Night Session: a cyberpunk Claude Code theme with a live neon-city banner",
+  "owner": {
+    "name": "ellath3may0"
+  },
+  "plugins": [
+    {
+      "name": "night-session",
+      "source": "./"
+    }
+  ]
+}
